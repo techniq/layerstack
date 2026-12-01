@@ -143,4 +143,21 @@ describe('get', () => {
     expect(get(obj, '["key.with.dots"]')).toBe('dots');
     expect(get(obj, '["key[with]brackets"]')).toBe('brackets');
   });
+
+  it('reads a key containing a period as that key', () => {
+    expect(get({ 'temp.max': 5 }, 'temp.max')).toBe(5);
+    expect(get({ 'a[0]': 'bracket' }, 'a[0]')).toBe('bracket');
+  });
+
+  it('prefers a key spelled exactly as the path over the nested value', () => {
+    expect(get({ 'a.b': 'flat', a: { b: 'nested' } }, 'a.b')).toBe('flat');
+  });
+
+  it('falls back to the path when no exact key exists', () => {
+    expect(get({ a: { b: 'nested' } }, 'a.b')).toBe('nested');
+  });
+
+  it('returns defaultValue when the exact key holds undefined', () => {
+    expect(get({ 'a.b': undefined }, 'a.b', 'default')).toBe('default');
+  });
 });

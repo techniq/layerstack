@@ -67,6 +67,9 @@ function parsePath(path: string): (string | number)[] {
 }
 
 /**
+ * Read a value by key or path (`a.b`, `a[0].b`, `a["key"]`).  A key spelled exactly as the path
+ * is read first, so `get({ "a.b": 1 }, "a.b")` is `1`.
+ *
  * See: https://github.com/angus-c/just/blob/d8c5dd18941062d8db7e9310ecc8f53fd607df54/packages/object-safe-get/index.mjs#L33C1-L61C2
  */
 export function get<T = any>(
@@ -76,6 +79,12 @@ export function get<T = any>(
 ): T {
   if (!obj) {
     return defaultValue as T;
+  }
+
+  // A key spelled exactly as given (`{ "a.b": 1 }`) wins over reading it as a path
+  if (typeof propsArg === 'string' && propsArg in Object(obj)) {
+    const value = obj[propsArg];
+    return value === undefined ? (defaultValue as T) : value;
   }
 
   let props: (string | number | symbol)[];
