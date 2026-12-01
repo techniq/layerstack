@@ -1,5 +1,12 @@
 # @layerstack/svelte-state
 
+## 0.1.0-next.26
+
+### Patch Changes
+
+- Updated dependencies [[`ca91b68`](https://github.com/techniq/layerstack/commit/ca91b686d52164a0c8224983d91506fe63b60383)]:
+  - @layerstack/utils@2.0.0-next.20
+
 ## 0.1.0-next.25
 
 ### Patch Changes
