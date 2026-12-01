@@ -1,5 +1,18 @@
 # @layerstack/docs
 
+## 1.1.0-next.14
+
+### Patch Changes
+
+- Updated dependencies [[`ca91b68`](https://github.com/techniq/layerstack/commit/ca91b686d52164a0c8224983d91506fe63b60383)]:
+  - @layerstack/utils@2.0.0-next.20
+  - @layerstack/docs@1.0.0-next.11
+  - @layerstack/svelte-actions@1.0.1-next.21
+  - @layerstack/svelte-state@0.1.0-next.26
+  - @layerstack/svelte-stores@1.0.2-next.21
+  - @layerstack/svelte-table@1.0.1-next.21
+  - @layerstack/tailwind@2.0.0-next.24
+
 ## 1.1.0-next.13
 
 ### Patch Changes

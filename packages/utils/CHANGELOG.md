@@ -1,5 +1,11 @@
 # @layerstack/utils
 
+## 2.0.0-next.20
+
+### Patch Changes
+
+- fix(get): Read a key spelled exactly as the path (e.g. `{ "a.b": 1 }`) before following it as a nested path ([#121](https://github.com/techniq/layerstack/pull/121))
+
 ## 2.0.0-next.19
 
 ### Patch Changes

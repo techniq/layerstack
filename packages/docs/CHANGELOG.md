@@ -1,5 +1,13 @@
 # @layerstack/docs
 
+## 1.0.0-next.11
+
+### Patch Changes
+
+- Updated dependencies [[`ca91b68`](https://github.com/techniq/layerstack/commit/ca91b686d52164a0c8224983d91506fe63b60383)]:
+  - @layerstack/utils@2.0.0-next.20
+  - @layerstack/tailwind@2.0.0-next.24
+
 ## 1.0.0-next.10
 
 ### Patch Changes
