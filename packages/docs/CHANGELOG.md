@@ -1,5 +1,11 @@
 # @layerstack/docs
 
+## 1.0.0-next.12
+
+### Minor Changes
+
+- feat: Record each example's rendered height in the screenshot index, and add it to the example catalog with `generate-catalog --screenshots <dir>`, so a page can hold an example's space before it renders ([#31](https://github.com/techniq/layerstack/pull/31))
+
 ## 1.0.0-next.11
 
 ### Patch Changes
