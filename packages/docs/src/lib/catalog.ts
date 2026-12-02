@@ -37,6 +37,11 @@ export interface ExampleInfo {
   createdAt?: string;
   /** ISO timestamp of the last commit that changed the example file */
   updatedAt?: string;
+  /**
+   * Rendered height in pixels, measured by the screenshot generator (at its viewport's width).  Lets
+   * a page hold the example's space before it renders.
+   */
+  height?: number;
 }
 
 /**
