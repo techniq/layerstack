@@ -1,5 +1,12 @@
 # @layerstack/docs
 
+## 1.1.0-next.15
+
+### Patch Changes
+
+- Updated dependencies [[`0c37946`](https://github.com/techniq/layerstack/commit/0c37946f9efc5acc88c8ef4eee9624bc260805a0)]:
+  - @layerstack/docs@1.0.0-next.12
+
 ## 1.1.0-next.14
 
 ### Patch Changes
