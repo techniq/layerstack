@@ -4,7 +4,7 @@
  *
  * Commands:
  *   generate-api         <components-dir> <output-dir>
- *   generate-catalog     <components-dir> <examples-dir> <catalog-dir>
+ *   generate-catalog     <components-dir> <examples-dir> <catalog-dir> [--screenshots <dir>]
  *   generate-screenshots <examples-dir> <screenshots-dir> [--base-url <url>] [--route-base <path>] [--all]
  *   generate-stackblitz  <source-dir> <output-file> [remote-sources-file] [--template-dir <dir>] [--source out=src ...] [--remote out=src ...]
  *   generate-releases    <owner/repo> <output-dir>
@@ -76,7 +76,7 @@ const HELP = `layerstack-docs <command> [...args]
 
 Commands:
   generate-api         <components-dir> <output-dir>
-  generate-catalog     <components-dir> <examples-dir> <catalog-dir>
+  generate-catalog     <components-dir> <examples-dir> <catalog-dir> [--screenshots <dir>]
   generate-screenshots <examples-dir> <screenshots-dir> [--base-url <url>] [--route-base <path>] [--all]
   generate-stackblitz  <source-dir> <output-file> [remote-sources-file]
                        [--template-dir <dir>] [--source out=src ...] [--remote out=src ...]
@@ -104,7 +104,13 @@ async function main() {
           'Usage: layerstack-docs generate-catalog <components-dir> <examples-dir> <catalog-dir>'
         );
       }
-      await writeExampleCatalogs({ componentsDir, examplesDir, catalogDir });
+      await writeExampleCatalogs({
+        componentsDir,
+        examplesDir,
+        catalogDir,
+        // Example heights from its screenshot index (see `generate-screenshots`)
+        screenshotsDir: optString(options, 'screenshots'),
+      });
       break;
     }
 

@@ -60,32 +60,35 @@ function calculateChecksum(filePath) {
   return crypto.createHash('md5').update(content).digest('hex');
 }
 /**
- * Load checksums from index.json file (inline in examples)
+ * Load checksums and heights from index.json file (inline in examples)
  */
-function loadChecksums() {
+function loadIndex() {
+  const checksums = {};
+  const heights = {};
   if (fs.existsSync(INDEX_FILE)) {
     try {
       const content = fs.readFileSync(INDEX_FILE, 'utf-8');
       const indexData = JSON.parse(content);
-      const checksums = {};
-      // Extract checksums from inline example entries
+      // Extract checksums and heights from inline example entries
       if (indexData.components) {
         for (const componentGroup of indexData.components) {
           for (const example of componentGroup.examples || []) {
+            const key = `${componentGroup.component}/${example.name}`;
             if (example.checksum) {
-              const key = `${componentGroup.component}/${example.name}`;
               checksums[key] = example.checksum;
+            }
+            if (typeof example.height === 'number') {
+              heights[key] = example.height;
             }
           }
         }
       }
-      return checksums;
     } catch (error) {
-      console.warn('Failed to load checksums from index.json, starting fresh');
-      return {};
+      console.warn('Failed to load index.json, starting fresh');
+      return { checksums: {}, heights: {} };
     }
   }
-  return {};
+  return { checksums, heights };
 }
 /**
  * Check if example file has changed since last screenshot
@@ -150,23 +153,44 @@ function screenshotExists(componentName, exampleName, mode) {
   });
 }
 /**
+ * Open an example on the screenshot route and wait for it to be ready
+ */
+async function openExample(page, componentName, exampleName) {
+  const url = `${BASE_URL}${SCREENSHOT_ROUTE_BASE}/${componentName}/${exampleName}`;
+  await page.goto(url, { waitUntil: 'networkidle' });
+  // wait for the page to be ready
+  await page.waitForLoadState('domcontentloaded');
+  // wait if the lazy-loaded element found
+  if ((await page.locator('.screenshot-delay').count()) > 0) {
+    await page.waitForTimeout(2000);
+  }
+}
+
+/**
+ * The example's rendered height in pixels (its `.example` element, at the screenshot viewport's
+ * width), so a docs page can hold its space before it renders.  Read before controls are hidden,
+ * as they take up space on the page.  `undefined` if there's no `.example`.
+ */
+async function measureHeight(page) {
+  const example = page.locator('.example').first();
+  if ((await example.count()) === 0) return undefined;
+  const height = await example.evaluate((el) => el.getBoundingClientRect().height);
+  return height > 0 ? Math.round(height) : undefined;
+}
+
+/**
  * Generate screenshots for an example in both light and dark modes
  * Outputs WebP format in multiple sizes for responsive loading
+ *
+ * @returns the example's height (see `measureHeight`)
  */
 async function captureScreenshots(page, componentName, exampleName, modes) {
-  const url = `${BASE_URL}${SCREENSHOT_ROUTE_BASE}/${componentName}/${exampleName}`;
   const screenshotDir = path.join(SCREENSHOTS_DIR, componentName);
   // Ensure directory exists
   ensureDir(screenshotDir);
   try {
-    // Navigate to the example
-    await page.goto(url, { waitUntil: 'networkidle' });
-    // wait for the page to be ready
-    await page.waitForLoadState('domcontentloaded');
-    // wait if the lazy-loaded element found
-    if ((await page.locator('.screenshot-delay').count()) > 0) {
-      await page.waitForTimeout(2000);
-    }
+    await openExample(page, componentName, exampleName);
+    const height = await measureHeight(page);
     // Hide example controls before taking screenshots
     await page.evaluate(() => {
       const controls = document.querySelectorAll('.screenshot-hidden');
@@ -208,6 +232,7 @@ async function captureScreenshots(page, componentName, exampleName, modes) {
       }
       console.log(`  ✓ ${mode}: ${sizes.join(', ')}`);
     }
+    return height;
   } catch (error) {
     console.error(`  ✗ failed:`, error instanceof Error ? error.message : error);
     throw error;
@@ -315,9 +340,10 @@ export async function generateScreenshots(options) {
   console.log(`Found ${examples.length} examples`);
   // Clean up orphaned screenshots before processing
   cleanupOrphanedScreenshots(examples);
-  // Load existing checksums
-  const checksums = loadChecksums();
+  // Load existing checksums and heights
+  const { checksums, heights } = loadIndex();
   const updatedChecksums = {};
+  const updatedHeights = {};
   // Limit for testing
   if (TEST_LIMIT !== undefined) {
     examples = examples.slice(0, TEST_LIMIT);
@@ -356,10 +382,25 @@ export async function generateScreenshots(options) {
     const darkExists = screenshotExists(component, exampleName, 'dark');
     // Skip if both screenshots exist and file hasn't changed (unless --all flag is used)
     if (lightExists && darkExists && !fileChanged && !FORCE_ALL) {
-      console.log('  ⊘ Skipped (unchanged)');
-      skippedCount += 2;
+      const key = `${component}/${exampleName}`;
       // Keep existing checksum
-      updatedChecksums[`${component}/${exampleName}`] = checksums[`${component}/${exampleName}`];
+      updatedChecksums[key] = checksums[key];
+      if (heights[key] !== undefined) {
+        console.log('  ⊘ Skipped (unchanged)');
+        updatedHeights[key] = heights[key];
+      } else {
+        // Screenshots from before heights were recorded: measure it, leaving the images be
+        try {
+          await openExample(page, component, exampleName);
+          updatedHeights[key] = await measureHeight(page);
+          console.log(`  ⊘ Skipped (unchanged), measured height: ${updatedHeights[key]}px`);
+        } catch (error) {
+          console.error(`  ✗ Height:`, error instanceof Error ? error.message : error);
+          await page.close().catch(() => {});
+          page = await newPage();
+        }
+      }
+      skippedCount += 2;
       continue;
     }
     // Show reason for regeneration
@@ -385,7 +426,12 @@ export async function generateScreenshots(options) {
       }
       // Capture screenshots if any modes need to be processed
       if (modesToCapture.length > 0) {
-        await captureScreenshots(page, component, exampleName, modesToCapture);
+        updatedHeights[`${component}/${exampleName}`] = await captureScreenshots(
+          page,
+          component,
+          exampleName,
+          modesToCapture
+        );
         processedCount += modesToCapture.length;
       }
       // Update checksum after successful capture
@@ -394,9 +440,12 @@ export async function generateScreenshots(options) {
       console.error(`  ✗ Error:`, error instanceof Error ? error.message : error);
       errorCount++;
       failedExamples.push(`${component}/${exampleName}`);
-      // Keep old checksum on error to retry next time
+      // Keep old checksum (and height) on error to retry next time
       if (checksums[`${component}/${exampleName}`]) {
         updatedChecksums[`${component}/${exampleName}`] = checksums[`${component}/${exampleName}`];
+      }
+      if (heights[`${component}/${exampleName}`] !== undefined) {
+        updatedHeights[`${component}/${exampleName}`] = heights[`${component}/${exampleName}`];
       }
       // Start the next example on a fresh page, as one left busy (or mid-navigation) would
       // fail the examples after it too
@@ -414,10 +463,12 @@ export async function generateScreenshots(options) {
       examplesByComponent.set(example.component, []);
     }
     const checksumKey = `${example.component}/${example.example}`;
+    const height = updatedHeights[checksumKey];
     examplesByComponent.get(example.component).push({
       name: example.example,
       path: `/example/${example.component}/${example.example}`,
       checksum: updatedChecksums[checksumKey] || '',
+      ...(height !== undefined ? { height } : {}),
     });
   }
   // Convert to array and sort

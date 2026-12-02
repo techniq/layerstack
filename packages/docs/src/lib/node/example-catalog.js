@@ -202,7 +202,13 @@ export function getExampleGitDates(examplesDir) {
  * @param existingExamples - examples from the previously generated catalog, used to keep
  *   existing dates when git history is unavailable (or the file has not been committed yet)
  */
-function getComponentExamples(componentName, allComponents, gitDates, existingExamples = []) {
+function getComponentExamples(
+  componentName,
+  allComponents,
+  gitDates,
+  existingExamples = [],
+  heights = null
+) {
   const componentExamplesDir = path.join(EXAMPLES_DIR, componentName);
   const examples = [];
   // Check if the component examples directory exists
@@ -239,6 +245,13 @@ function getComponentExamples(componentName, allComponents, gitDates, existingEx
       }
       if (dates?.updatedAt) {
         info.updatedAt = dates.updatedAt;
+      }
+      // From the screenshot index when given one, else as the existing catalog has it
+      const height = heights
+        ? heights.get(`${componentName}/${exampleName}`)
+        : existingExamples.find((e) => e.name === exampleName)?.height;
+      if (typeof height === 'number') {
+        info.height = height;
       }
       examples.push(info);
     }
@@ -308,8 +321,16 @@ function withoutDates(examples) {
  *
  * @param gitDates - result of `getExampleGitDates()`.  When `null`/`undefined`, example
  *   dates are carried over from the existing catalog file.
+ * @param heights - result of `getExampleHeights()`.  When `null`/`undefined`, example heights
+ *   are carried over from the existing catalog file.
  */
-export function generateComponentCatalog(componentName, catalogPath, allComponents, gitDates) {
+export function generateComponentCatalog(
+  componentName,
+  catalogPath,
+  allComponents,
+  gitDates,
+  heights
+) {
   console.log(`Processing ${componentName}...`);
   // Read existing catalog (if any)
   let existingCatalog;
@@ -324,7 +345,8 @@ export function generateComponentCatalog(componentName, catalogPath, allComponen
     componentName,
     allComponents,
     gitDates,
-    Array.isArray(existingCatalog?.examples) ? existingCatalog.examples : []
+    Array.isArray(existingCatalog?.examples) ? existingCatalog.examples : [],
+    heights
   );
   const usage = findComponentUsage(componentName);
   // Check if content has changed (excluding updatedAt field and example dates, which follow
@@ -341,10 +363,30 @@ export function generateComponentCatalog(componentName, catalogPath, allComponen
     updatedAt: (contentUnchanged && existingCatalog.updatedAt) || new Date().toISOString(),
   };
 }
+/**
+ * Each example's rendered height from a screenshot index (`<screenshots-dir>/index.json`, written by
+ * `generateScreenshots()`), keyed `<component>/<example>`.  `null` if there's no index.
+ */
+export function getExampleHeights(screenshotsDir) {
+  const indexPath = path.join(screenshotsDir, 'index.json');
+  if (!fs.existsSync(indexPath)) return null;
+  const heights = new Map();
+  const index = JSON.parse(fs.readFileSync(indexPath, 'utf-8'));
+  for (const group of index.components ?? []) {
+    for (const example of group.examples ?? []) {
+      if (typeof example.height === 'number') {
+        heights.set(`${group.component}/${example.name}`, example.height);
+      }
+    }
+  }
+  return heights;
+}
+
 export async function writeExampleCatalogs({
   componentsDir,
   examplesDir,
   catalogDir,
+  screenshotsDir,
   title = 'Example Catalog Generator',
   logger = console,
 }) {
@@ -358,6 +400,10 @@ export async function writeExampleCatalogs({
   const components = getComponents(componentsDir);
   logger.log(`Found ${components.length} components\n`);
   const gitDates = getExampleGitDates(examplesDir);
+  const heights = screenshotsDir ? getExampleHeights(screenshotsDir) : null;
+  if (screenshotsDir && !heights) {
+    logger.log(`No screenshot index in ${screenshotsDir}, keeping existing example heights\n`);
+  }
   if (!gitDates) {
     logger.log(
       'Git history unavailable (no git or shallow clone), keeping existing example dates\n'
@@ -370,7 +416,13 @@ export async function writeExampleCatalogs({
   for (const componentName of components) {
     // Write catalog file
     const catalogPath = path.join(catalogDir, `${componentName}.json`);
-    const catalog = generateComponentCatalog(componentName, catalogPath, components, gitDates);
+    const catalog = generateComponentCatalog(
+      componentName,
+      catalogPath,
+      components,
+      gitDates,
+      heights
+    );
     fs.writeFileSync(catalogPath, JSON.stringify(catalog, null, 2));
     logger.log(`  ✓ Examples: ${catalog.examples.length}`);
     logger.log(`  ✓ Usages: ${catalog.usage.length}`);
